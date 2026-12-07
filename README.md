@@ -2,7 +2,7 @@
 
 Demonstrates tax-coding checks on QuickBooks-shaped transactions using OpenAccountants sample rules, with an optional live MCP connection.
 
-Default runs use bundled sample responses. Their rates, verdicts and reviewer labels are illustrative fixtures, not evidence that an accountant reviewed the demo or a live skill. For live use, check the fetched skill's review status, reviewer, version and review date against the [review method](https://www.openaccountants.com/review-method). A jurisdiction lead's name alone does not establish review. Have a qualified professional review outputs before filing or acting on them.
+Default runs use bundled sample responses. Their rates and verdicts are illustrative fixtures, and mock runs label outputs as a bundled sample fixture rather than live accountant sign-off. For live use, check the fetched skill's review status, reviewer, version and review date against the [review method](https://www.openaccountants.com/review-method). A jurisdiction lead's name alone does not establish review. Have a qualified professional review outputs before filing or acting on them.
 
 ```
 QuickBooks transactions
@@ -75,4 +75,4 @@ python pipeline.py
 ## Honest notes
 
 - `coding_check.py` is a **coding-review signal** (de-minimis capitalization, meals 50%, personal expenses); not a full chart-of-accounts audit or a depreciation schedule. Production leans on the full OA skill + an agent step; professional review must be established for the specific skill version and your facts.
-- Rules (the $2,500 de-minimis safe harbor, 50% meals) are US figures; the bundled reviewer label is illustrative. Inspect the actual `get_skill` response and its review record in live mode.
+- Rules (the $2,500 de-minimis safe harbor, 50% meals) are US figures; mock mode carries no accountant sign-off. Inspect the actual `get_skill` response and its approval metadata in live mode.
