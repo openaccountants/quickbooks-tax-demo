@@ -61,9 +61,64 @@ class AttributionTests(unittest.TestCase):
         self.assertEqual(trust, "tier 1, live skill, not yet accountant-approved")
         self.assertNotIn("approved by", trust.lower())
 
-    def test_live_legacy_verifier_supported(self) -> None:
-        skill = {"tier": 1, "verifier": "Jane Doe, CPA"}
-        self.assertEqual(format_trust(skill, live=True), "tier 1, approved by Jane Doe, CPA")
+    def test_live_missing_or_malformed_approval_never_prints_approved(self) -> None:
+        for payload in (
+            {"tier": 1, "verifier": "Legacy Lead"},
+            {"tier": 1, "verifier": "Legacy Lead", "approval": None},
+            {"tier": 1, "verifier": "Legacy Lead", "approval": "approved"},
+            {"tier": 1, "approval": {"status": "approved", "accountant": "Jane Doe, CPA"}},
+        ):
+            with self.subTest(payload=payload):
+                trust = format_trust(payload, live=True)
+                self.assertEqual(trust, "tier 1, live skill, not yet accountant-approved")
+                self.assertNotIn("approved by", trust.lower())
+                self.assertNotIn("signed off by", trust.lower())
+
+    def test_live_pipeline_end_to_end_approved_and_unapproved(self) -> None:
+        class _InjectedLiveClient(OAClient):
+            def __init__(self, approval_override, verifier_override=None):
+                super().__init__(token="live-test-token")
+                self._approval_override = approval_override
+                self._verifier_override = verifier_override
+
+            def start(self, intent: str, jurisdiction: str) -> dict:
+                return OAClient(token=None).start(intent, jurisdiction)
+
+            def get_skill(self, slug: str) -> dict:
+                skill = dict(OAClient(token=None).get_skill(slug))
+                skill["verifier"] = self._verifier_override
+                if self._approval_override is ...:
+                    skill.pop("approval", None)
+                else:
+                    skill["approval"] = self._approval_override
+                return skill
+
+        approved_client = _InjectedLiveClient(
+            {"status": "approved", "label": "Approved", "accountant": {"name": "Jane Doe, CPA"}}
+        )
+        buf = io.StringIO()
+        with mock.patch.object(pipeline, "OAClient", return_value=approved_client):
+            with contextlib.redirect_stdout(buf):
+                rc = pipeline.main(["pipeline.py"])
+        out = buf.getvalue()
+        self.assertEqual(rc, 0)
+        self.assertIn("approved by Jane Doe, CPA", out)
+        self.assertNotIn("bundled sample fixture", out.lower())
+
+        for override in (
+            {"status": "not_yet_approved", "label": "Not yet approved", "accountant": None},
+            ...,
+        ):
+            unapproved_client = _InjectedLiveClient(override, verifier_override="Legacy Lead")
+            buf = io.StringIO()
+            with mock.patch.object(pipeline, "OAClient", return_value=unapproved_client):
+                with contextlib.redirect_stdout(buf):
+                    rc = pipeline.main(["pipeline.py"])
+            out = buf.getvalue()
+            self.assertEqual(rc, 0)
+            self.assertIn("live skill, not yet accountant-approved", out)
+            self.assertNotIn("approved by", out.lower())
+            self.assertNotIn("Legacy Lead", out)
 
     def test_mock_mode_never_prints_approval_even_with_approved_payload(self) -> None:
         skill = {

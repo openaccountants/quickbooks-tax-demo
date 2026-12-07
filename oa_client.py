@@ -67,17 +67,12 @@ def format_trust(meta: dict, *, live: bool) -> str:
     tier = meta.get("tier")
     prefix = f"tier {tier}, " if tier is not None else ""
     approval = meta.get("approval")
-    if isinstance(approval, dict):
-        if approval.get("status") == "approved":
-            accountant = approval.get("accountant")
-            name = (accountant.get("name") if isinstance(accountant, dict) else accountant) or ""
-            name = name.strip() if isinstance(name, str) else ""
-            if name:
-                return f"{prefix}approved by {name}"
-        return f"{prefix}live skill, not yet accountant-approved"
-    verifier = meta.get("verifier")
-    if isinstance(verifier, str) and verifier.strip():
-        return f"{prefix}approved by {verifier.strip()}"
+    if isinstance(approval, dict) and approval.get("status") == "approved":
+        accountant = approval.get("accountant")
+        name = accountant.get("name") if isinstance(accountant, dict) else None
+        name = name.strip() if isinstance(name, str) else ""
+        if name:
+            return f"{prefix}approved by {name}"
     return f"{prefix}live skill, not yet accountant-approved"
 
 
