@@ -4,8 +4,10 @@ JSON-RPC 2.0 to https://www.openaccountants.com/api/mcp. The MCP requires auth o
 tool calls (OA_MCP_TOKEN) for live mode; without one it returns bundled sample
 responses that mirror the live shape so the demo runs end to end.
 
-  - start(intent, jurisdiction)  -> which verified skill governs the question
-  - get_skill(slug)              -> the bookkeeping/tax rules + tier + named verifier
+  - start(intent, jurisdiction)  -> which skill governs the question
+  - get_skill(slug)              -> bookkeeping/tax rules, tier, and per-skill approval metadata
+                                    (status: "approved" | "not_yet_approved", label,
+                                    and accountant object when approved)
 """
 
 from __future__ import annotations
@@ -58,8 +60,31 @@ class OAClient:
         return json.loads((result.get("content") or [{}])[0].get("text", "{}"))
 
 
+def format_trust(meta: dict, *, live: bool) -> str:
+    """Format skill attribution, keeping sample fixtures separate from live approval."""
+    if not live:
+        return "bundled sample fixture, not accountant sign-off"
+    tier = meta.get("tier")
+    prefix = f"tier {tier}, " if tier is not None else ""
+    approval = meta.get("approval")
+    if isinstance(approval, dict) and approval.get("status") == "approved":
+        accountant = approval.get("accountant")
+        name = accountant.get("name") if isinstance(accountant, dict) else None
+        name = name.strip() if isinstance(name, str) else ""
+        if name:
+            return f"{prefix}approved by {name}"
+    return f"{prefix}live skill, not yet accountant-approved"
+
+
 # --- Bundled sample responses (mirror live MCP shape) ----------------------
-# Verifier is the real OpenAccountants US lead. Live, every value comes from get_skill.
+# Illustrative fixtures only — mock responses carry no accountant sign-off.
+# Live, every value (including per-skill approval metadata) comes from get_skill.
+
+_SAMPLE_APPROVAL = {
+    "status": "sample_fixture",
+    "label": "bundled sample fixture, not live accountant sign-off",
+    "accountant": None,
+}
 
 _MOCK_START = {
     "US": {"jurisdiction": "US", "skills_to_load": ["us-bookkeeping-coding"],
@@ -72,7 +97,8 @@ _MOCK_SKILL = {
     "us-bookkeeping-coding": {
         "slug": "us-bookkeeping-coding",
         "name": "US bookkeeping / tax coding review",
-        "jurisdiction": "US", "tier": 1, "verifier": "Amir Pelinkovic (US lead)",
+        "jurisdiction": "US", "tier": 1, "verifier": None,
+        "approval": dict(_SAMPLE_APPROVAL),
         "rules": {
             # Illustrative — production reads these from the skill.
             "de_minimis_safe_harbor": 2500.0,   # capitalize tangible property above this
@@ -82,6 +108,7 @@ _MOCK_SKILL = {
         "source": "https://www.openaccountants.com/skills/us-bookkeeping-coding",
     },
     "_DEFAULT": {"slug": "us-bookkeeping-coding", "name": "Bookkeeping coding",
-                 "jurisdiction": "US", "tier": 2, "verifier": None, "rules": {},
+                 "jurisdiction": "US", "tier": 2, "verifier": None,
+                 "approval": dict(_SAMPLE_APPROVAL), "rules": {},
                  "source": "https://www.openaccountants.com/skills"},
 }

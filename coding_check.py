@@ -7,8 +7,8 @@ The catches a category alone won't flag:
   - an **owner's personal** expense sitting in the business books
 
 DELIBERATE SCOPE: a coding-review signal, not a full chart-of-accounts audit.
-Production leans on the full OA skill + an agent step; the named-CPA sign-off
-makes it relianceable.
+Production leans on the full OA skill + an agent step; inspect the live skill's
+approval metadata before relying on outputs.
 """
 
 from __future__ import annotations
@@ -20,7 +20,8 @@ CAPITAL_HINTS = ("equipment", "machine", "machinery", "furniture", "server",
 def check(t: dict, oa_skill: dict) -> dict:
     rules = oa_skill.get("rules", {})
     base = {"oa_skill": oa_skill.get("slug"), "oa_skill_name": oa_skill.get("name"),
-            "tier": oa_skill.get("tier"), "verifier": oa_skill.get("verifier")}
+            "tier": oa_skill.get("tier"), "verifier": oa_skill.get("verifier"),
+            "approval": oa_skill.get("approval")}
     de_minimis = rules.get("de_minimis_safe_harbor", 2500.0)
     amt = t["amount"]
     text = f"{t['account']} {t['description']} {t['vendor']}".lower()
